@@ -1,6 +1,6 @@
 import hoistStatics from 'hoist-non-react-statics';
 import React from 'react';
-import { AppState } from 'react-native';
+import { AppState, type NativeEventSubscription } from 'react-native';
 import { CheckFrequency } from './enums/CheckFrequency.enum';
 import { LogLevel } from './enums/LogLevel.enum';
 import { log } from './internals/utils/log';
@@ -51,6 +51,7 @@ export function withCodePush<P extends object>(optionsOrComponent: CodePushOptio
   const WithCodePush = (RootComponent: React.ComponentType<P>) => {
     class CodePushComponent extends React.Component<P> {
       rootComponentRef: React.RefObject<any>;
+      appStateSubscription: NativeEventSubscription | null = null;
 
       constructor(props: never) {
         super(props);
@@ -85,7 +86,7 @@ export function withCodePush<P extends object>(optionsOrComponent: CodePushOptio
           sync(options, syncStatusCallback, downloadProgressCallback, handleBinaryVersionMismatchCallback);
 
           if (options.checkFrequency === CheckFrequency.ON_APP_RESUME) {
-            AppState.addEventListener('change', (newState: string) => {
+            this.appStateSubscription = AppState.addEventListener('change', (newState: string) => {
               if (newState === 'active') {
                 log(LogLevel.DEBUG, `sync on active appState`);
                 sync(options, syncStatusCallback, downloadProgressCallback);
@@ -93,6 +94,12 @@ export function withCodePush<P extends object>(optionsOrComponent: CodePushOptio
             });
           }
         }
+      }
+
+      componentWillUnmount() {
+        // Otherwise every remount of the root component adds one more sync per resume.
+        this.appStateSubscription?.remove();
+        this.appStateSubscription = null;
       }
 
       render() {

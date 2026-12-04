@@ -45,7 +45,9 @@ async function notifyApplicationReadyInternal() {
 }
 
 async function tryReportStatus(statusReport: StatusReport, retryOnAppResume?: NativeEventSubscription) {
-  const config = await getConfiguration();
+  // A copy: getConfiguration() returns the cached object that checkForUpdates() and sync() share,
+  // and the release channel is replaced below with the reported package's.
+  const config = { ...(await getConfiguration()) };
   const previousLabelOrAppVersion = statusReport.previousLabelOrAppVersion ?? null;
   const previousReleaseChannelPublicId = statusReport.previousReleaseChannelPublicId || config.releaseChannelPublicId;
   try {
